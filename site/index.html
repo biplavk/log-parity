@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log-Parity: erasure-coded log storage</title>
+<meta name="description" content="Download Log-Parity and learn how to store compressed logs across six buckets and survive losing any two.">
+<style>
+  :root{
+    --bg:#fbfbfa; --fg:#1b1f23; --muted:#5b6570; --line:#e3e6e8; --card:#fff;
+    --accent:#0b5fff; --accent-fg:#fff; --code-bg:#f1f3f5; --warn-bg:#fff7e6; --warn-line:#f0c36d;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14171a; --fg:#e8eaed; --muted:#9aa4af; --line:#2a2f35; --card:#1a1e22;
+           --accent:#5b9bff; --accent-fg:#0b1220; --code-bg:#20252a; --warn-bg:#2a2414; --warn-line:#6b5420; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:0 20px}
+  header{border-bottom:1px solid var(--line)}
+  nav{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:14px 0}
+  nav .brand{font-weight:700;margin-right:auto}
+  nav a{color:var(--muted);text-decoration:none;font-size:15px}
+  nav a:hover{color:var(--fg)}
+  h1{font-size:2.1rem;line-height:1.2;margin:40px 0 12px}
+  h2{font-size:1.4rem;margin:48px 0 12px;padding-top:8px}
+  h3{font-size:1.05rem;margin:28px 0 8px}
+  p{margin:10px 0}
+  .lead{font-size:1.15rem;color:var(--muted);max-width:640px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:20px 0}
+  .btn{display:inline-block;background:var(--accent);color:var(--accent-fg);padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;margin:4px 8px 4px 0}
+  .btn.alt{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em}
+  code{background:var(--code-bg);padding:2px 6px;border-radius:4px}
+  pre{background:var(--code-bg);padding:14px 16px;border-radius:8px;overflow-x:auto;position:relative;margin:12px 0}
+  pre code{background:none;padding:0}
+  .copy{position:absolute;top:8px;right:8px;font:12px system-ui;background:var(--card);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer}
+  .copy:hover{color:var(--fg)}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.95rem}
+  th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  .notice{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:12px 14px;margin:16px 0}
+  .small{font-size:.88rem;color:var(--muted)}
+  .hash{word-break:break-all}
+  details{border-bottom:1px solid var(--line);padding:10px 0}
+  summary{cursor:pointer;font-weight:600}
+  footer{border-top:1px solid var(--line);margin-top:64px;padding:24px 0;color:var(--muted);font-size:.9rem}
+  .steps{counter-reset:s;list-style:none;padding:0}
+  .steps>li{counter-increment:s;margin:18px 0;padding-left:44px;position:relative}
+  .steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav>
+  <span class="brand">Log-Parity</span>
+  <a href="#download">Download</a>
+  <a href="#quickstart">Quick start</a>
+  <a href="#s3">S3 setup</a>
+  <a href="#commands">Commands</a>
+  <a href="#help">Help</a>
+</nav></div></header>
+
+<main class="wrap">
+  <h1>Store logs across six buckets. Lose any two. Still read everything.</h1>
+  <p class="lead">Log-Parity compresses a log stream, splits it into 4 data shards and 2 parity shards, and stores each shard in a different bucket. You pay about 1.5x the compressed size instead of 3x for replication.</p>
+  <div class="notice"><strong>Prototype.</strong> It is tested on synthetic and public log data, but it is not ready for production or compliance data. It has no encryption, no write-ahead log, and no immutability rules yet. Use test logs only.</div>
+
+  <h2 id="download">Download</h2>
+  <div class="card">
+    <a class="btn" href="downloads/log-parity-setup.exe" download>Download installer for Windows (64-bit)</a>
+    <p class="small">log-parity-setup.exe &middot; 3 MB &middot; version 0.2.0 &middot; installs for your user account only, no administrator rights needed.</p>
+    <h3>Install</h3>
+    <ol>
+      <li>Run <code>log-parity-setup.exe</code> and follow the wizard.</li>
+      <li>Leave <em>Add to PATH</em> ticked so you can type <code>log-parity</code> in any Command Prompt.</li>
+      <li>Open a <strong>new</strong> Command Prompt (old windows don't see the change) and run:</li>
+    </ol>
+<pre><code>log-parity</code></pre>
+    <p class="small">With no arguments it prints the command list. The Start Menu also has <em>Log-Parity Command Prompt</em>, which opens a prompt with the tool already available.</p>
+    <p class="small">Silent install for scripts: <code>log-parity-setup.exe /S</code> &nbsp;&middot;&nbsp; custom folder: <code>log-parity-setup.exe /S /D=C:\Tools\Log-Parity</code> (put <code>/D=</code> last).</p>
+    <h3>Uninstall</h3>
+    <p>Windows Settings &rarr; Apps &rarr; Installed apps &rarr; <em>Log-Parity</em> &rarr; Uninstall. It also removes the PATH entry. Your log files and stores are never touched.</p>
+    <h3>Verify the download</h3>
+<pre><code>certutil -hashfile log-parity-setup.exe SHA256</code></pre>
+    <p class="small">The hash printed must match the <code>log-parity-setup.exe</code> line in <a href="downloads/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+    <div class="notice"><strong>Windows may warn you.</strong> The installer is not code-signed, so SmartScreen can show "Windows protected your PC". If the SHA-256 matches, choose <em>More info</em>, then <em>Run anyway</em>. On a work or school PC, an application-control policy may block it. Don't try to bypass that; ask your administrator.</div>
+    <h3>Other downloads</h3>
+    <p class="small"><a href="downloads/log-parity.exe" download>Portable log-parity.exe</a> (no installer, just run it from any folder) &middot; <a href="downloads/log-parity-linux-amd64" download>Linux 64-bit binary</a></p>
+  </div>
+
+  <h2 id="quickstart">Quick start (no server needed)</h2>
+  <p>Each folder <code>t0</code> to <code>t5</code> stands in for one bucket. Run these in Windows <code>cmd</code>, after installing (or in the folder holding the portable <code>log-parity.exe</code>). The examples type <code>log-parity.exe</code>; with the installer, <code>log-parity</code> works too.</p>
+  <ol class="steps">
+    <li><strong>Make a test log.</strong>
+<pre><code>log-parity.exe gen app.log 50</code></pre>
+      Writes about 50 MB of synthetic log lines. Any text file works too.</li>
+    <li><strong>Store it.</strong>
+<pre><code>log-parity.exe encode app.log store</code></pre>
+      Creates <code>store\t0</code> to <code>store\t5</code>. The output shows the compression ratio and the 1.50x storage overhead.</li>
+    <li><strong>Simulate losing two buckets.</strong>
+<pre><code>rmdir /s /q store\t1
+rmdir /s /q store\t4</code></pre></li>
+    <li><strong>Read it back.</strong>
+<pre><code>log-parity.exe decode store restored.log
+fc /b app.log restored.log</code></pre>
+      <code>fc</code> should say <em>no differences encountered</em>, even with two targets gone.</li>
+    <li><strong>Heal the store.</strong>
+<pre><code>log-parity.exe repair store</code></pre>
+      Rebuilds the lost shards and manifests from the surviving ones.</li>
+  </ol>
+
+  <h2 id="s3">Using real S3-compatible storage</h2>
+  <p>Create six buckets on S3, MinIO, Backblaze B2, or similar. For real protection, spread them across different providers or accounts.</p>
+  <h3>1. Describe the targets in <code>targets.json</code></h3>
+  <p>Entry number <em>i</em> holds shard <em>i</em>. Repeat the block below for six buckets.</p>
+<pre><code>{
+  "targets": [
+    {
+      "type": "s3",
+      "endpoint": "http://localhost:9000",
+      "region": "us-east-1",
+      "bucket": "lp0",
+      "prefix": "lp/v1/",
+      "access_key": "${LP_KEY}",
+      "secret_key": "${LP_SECRET}",
+      "path_style": true
+    }
+  ]
+}</code></pre>
+  <ul>
+    <li><code>${NAME}</code> reads an environment variable, so no secrets sit in the file.</li>
+    <li>For AWS S3, leave out <code>endpoint</code>. Credentials then come from the usual AWS environment or profile.</li>
+    <li>Use a different <code>prefix</code> for each log stream. Two streams in one prefix collide.</li>
+    <li>Never commit a <code>targets.json</code> that holds real keys.</li>
+  </ul>
+  <h3>2. Run</h3>
+<pre><code>set LP_KEY=your-access-key
+set LP_SECRET=your-secret-key
+
+log-parity.exe init   --targets targets.json
+log-parity.exe encode app.log --targets targets.json
+log-parity.exe decode --targets targets.json restored.log
+log-parity.exe repair --targets targets.json</code></pre>
+
+  <h2 id="commands">Command reference</h2>
+  <table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>encode &lt;input|-&gt; (&lt;dir&gt; | --targets FILE)</code></td><td>Compress, split into shards, and store. Use <code>-</code> to read from standard input.</td></tr>
+    <tr><td><code>decode (&lt;dir&gt; &lt;output|-&gt; | --targets FILE &lt;output|-&gt;)</code></td><td>Rebuild the original log from any 4 good shards. Use <code>-</code> to write to standard output.</td></tr>
+    <tr><td><code>repair (&lt;dir&gt; | --targets FILE) [--deep]</code></td><td>Rebuild missing shards and manifests. <code>--deep</code> also downloads and checksums every shard.</td></tr>
+    <tr><td><code>init --targets FILE</code></td><td>Create missing buckets or folders.</td></tr>
+    <tr><td><code>gen &lt;file&gt; &lt;MiB&gt;</code></td><td>Write a large synthetic log file for testing.</td></tr>
+    <tr><td><code>bench [MiB]</code></td><td>End-to-end speed test on local folders.</td></tr>
+    <tr><td><code>bench-cpu [MiB]</code></td><td>Compression speed using 1, 2, 4 ... N cores.</td></tr>
+  </table>
+  <h3>Options for <code>encode</code></h3>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+    <tr><td><code>--k</code>, <code>--m</code></td><td>4, 2</td><td>Data and parity shards. Overhead is (k+m)/k. You need k+m targets.</td></tr>
+    <tr><td><code>--chunk-mib</code></td><td>16</td><td>Size of each chunk, cut on a line boundary.</td></tr>
+    <tr><td><code>--level</code></td><td>3</td><td>zstd level. Higher is smaller and slower.</td></tr>
+    <tr><td><code>--min-commit</code></td><td>k+1</td><td>Shards that must be stored before a chunk counts as committed.</td></tr>
+    <tr><td><code>--retries</code></td><td>3</td><td>Upload attempts per shard, with backoff.</td></tr>
+  </table>
+  <p>Pipe example: <code>type app.log | log-parity.exe encode - store</code></p>
+
+  <h2 id="how">How it works</h2>
+  <ol>
+    <li>Logs are cut into chunks (16 MiB by default) at line boundaries.</li>
+    <li>Each chunk is compressed with zstd, in independent frames, across all CPU cores.</li>
+    <li>Reed-Solomon coding turns the compressed chunk into 4 data shards and 2 parity shards.</li>
+    <li>All six shards upload in parallel, one per target, with retries.</li>
+    <li>When at least 5 shards are stored, a small manifest is written to every target. A chunk counts as committed once the manifest is on at least 4 targets.</li>
+    <li>A healthy read downloads only the 4 data shards. Parity is fetched only when something is missing or damaged.</li>
+  </ol>
+  <h3>Measured on one laptop</h3>
+  <p class="small">HDFS_v1 public log dataset, 1,578 MB, 8 logical cores, local MinIO. Your numbers will differ.</p>
+  <table>
+    <tr><td>Compressed size</td><td>160 MB (9.9x)</td></tr>
+    <tr><td>Stored with 4+2</td><td>240 MB (1.50x of the compressed size)</td></tr>
+    <tr><td>Encode, end to end</td><td>about 213 MB/s</td></tr>
+    <tr><td>Decode</td><td>about 283 MB/s</td></tr>
+    <tr><td>After losing a bucket</td><td>read still correct; <code>repair</code> restored full redundancy</td></tr>
+  </table>
+  <p class="small">Most of the saving comes from compression. Erasure coding then halves the cost compared with 3x replication.</p>
+
+  <h2 id="help">Help and troubleshooting</h2>
+  <details><summary>Windows says the app is blocked or unrecognized</summary>
+    <p>The installer and program are not code-signed, so SmartScreen may warn. If the SHA-256 matches, choose <em>More info</em>, then <em>Run anyway</em>. If a work or school policy ("Application Control" or "Device Guard") blocks it, don't work around it. Ask your administrator, or build from source on a PC you control.</p></details>
+  <details><summary><code>encode</code> fails with "NOT committed"</summary>
+    <p>Fewer than 5 of the 6 targets were reachable. Check endpoints, bucket names, and keys, and confirm the server is running. You can lower <code>--min-commit</code>, but not below 4, and the data then has less protection.</p></details>
+  <details><summary><code>encode</code> prints a "degraded" warning</summary>
+    <p>A target was unreachable but enough shards landed. The data is readable. Fix the target, then run <code>repair</code>.</p></details>
+  <details><summary><code>decode</code> says "both claim seq"</summary>
+    <p>Two different log streams were written into the same buckets and prefix. Use a separate <code>prefix</code> for each stream.</p></details>
+  <details><summary><code>decode</code> says "only 3 valid shards, need 4"</summary>
+    <p>Three or more targets are lost or damaged for some chunk. That is beyond what 4+2 can recover. Restore any missing target first, if you can, then try again.</p></details>
+  <details><summary>"not recognized as an internal or external command"</summary>
+    <p>If you used the installer, open a <strong>new</strong> Command Prompt after installing, or use the Start Menu entry <em>Log-Parity Command Prompt</em>. If you used the portable exe, run it from its own folder (<code>dir log-parity.exe</code> to check). Don't type <code>./</code> in <code>cmd</code>; that is Linux syntax.</p></details>
+  <details><summary>It is slow</summary>
+    <p>Run <code>log-parity.exe bench-cpu 128</code>. Compression speed rises with real CPU cores but flattens past them. Network speed to the buckets is usually the limit with real providers. Try <code>--level 1</code> for faster compression with a similar ratio on many logs.</p></details>
+  <details><summary>What is not built yet?</summary>
+    <p>Encryption, a write-ahead log for crash safety, retention and legal-hold rules, S3 Object Lock support, time-range search, and Fluent Bit or Vector integration. A crash during a run loses unflushed data: re-run the whole input, which is safe because chunk ids come from the content.</p></details>
+</main>
+
+<footer><div class="wrap">
+  <p>Log-Parity is an experimental prototype. Provided as is, with no warranty. License: to be decided.</p>
+</div></footer>
+
+<script>
+  document.querySelectorAll('pre').forEach(function(pre){
+    var b=document.createElement('button');
+    b.className='copy'; b.type='button'; b.textContent='Copy';
+    b.addEventListener('click',function(){
+      var text=pre.querySelector('code').innerText;
+      var done=function(){ b.textContent='Copied'; setTimeout(function(){ b.textContent='Copy'; },1500); };
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done,function(){}); }
+    });
+    pre.appendChild(b);
+  });
+</script>
+</body>
+</html>

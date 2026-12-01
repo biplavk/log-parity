@@ -1,0 +1,2 @@
+03071d25eba6c9ba40f0d36d6e26e4ae083bff2e084a63b7906f320a1336ee87  log-parity-setup.exe
+8da3010d4ef19c3178cc489d61a0dd76dae9dfad481673d548d2fedad6f19460  log-parity.exe
